@@ -349,9 +349,9 @@ impl PdfCraftApp {
     pub fn use_files(&mut self, ctx: &egui::Context, purpose: FilePurpose, files: Vec<(String, Vec<u8>)>) {
         match purpose {
             FilePurpose::TextFont { page } => {
-                let Some((_, bytes)) = files.into_iter().next() else { return };
+                let Some((name, bytes)) = files.into_iter().next() else { return };
                 let bytes = Arc::new(bytes);
-                if !self.apply_edit(ctx, Edit::RegisterTextFont { page, bytes: bytes.clone() }) {
+                if self.try_apply_edit(ctx, Edit::RegisterTextFont { page, bytes: bytes.clone() }, Some(&name)).is_err() {
                     return;
                 }
                 let Some((index, id)) = self.active_ids() else { return };

@@ -414,6 +414,7 @@ fn font_groups(
         let mut more = vec![
             HostFontRow::action(FontPick::Load.key(), tl!("Load font…").to_string()),
             HostFontRow::action(FontPick::Reload.key(), tl!("Reload").to_string()),
+            HostFontRow::notice(tl!("Only installed fonts eligible for embedding appear here.").to_string()),
         ];
         match installed {
             None => more.push(HostFontRow::notice(tl!("Finding document fonts…").to_string())),
@@ -1054,6 +1055,17 @@ mod tests {
         let armed = app.text_style.clone();
         apply(&ctx, &mut app, 0, Target::Armed(armed), &pick);
         assert_eq!(app.text_style.font_resource.as_deref(), Some(font.resource.as_str()));
+    }
+
+    #[test]
+    fn refused_document_font_names_the_file_and_the_reason() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_text();
+        app.use_files(&ctx, crate::files::FilePurpose::TextFont { page: 0 }, vec![("unreadable.ttf".into(), b"not a font".to_vec())]);
+        let refusal = app.last_edit_refusal.as_deref().expect("a font load refusal");
+        assert!(refusal.contains("unreadable.ttf"), "{refusal}");
+        assert!(refusal.contains("standalone TrueType/OpenType font"), "{refusal}");
+        assert!(app.text_style.font_resource.is_none());
     }
 
     #[test]

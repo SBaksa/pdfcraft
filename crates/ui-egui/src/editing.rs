@@ -166,11 +166,11 @@ fn form_edit_pages(
 impl PdfCraftApp {
     /// Apply an edit to the active document. Returns `true` on success; failures are shown.
     pub fn apply_edit(&mut self, ctx: &egui::Context, edit: Edit) -> bool {
-        self.try_apply_edit(ctx, edit).is_ok()
+        self.try_apply_edit(ctx, edit, None).is_ok()
     }
 
     /// [`Self::apply_edit`], returning why it failed (already shown to the user).
-    fn try_apply_edit(&mut self, ctx: &egui::Context, edit: Edit) -> Result<(), pdfcraft_engine::EditError> {
+    pub(crate) fn try_apply_edit(&mut self, ctx: &egui::Context, edit: Edit, file_name: Option<&str>) -> Result<(), pdfcraft_engine::EditError> {
         let Some((i, id)) = self.active_ids() else { return Err(pdfcraft_engine::EditError::NoDocument) };
         // Taken whatever happens to this edit, so it never carries over to another.
         let across_pages = std::mem::take(&mut self.views[i].session.marks_across_pages).filter(|_| annotated_pages(&edit).is_some());
@@ -322,7 +322,11 @@ impl PdfCraftApp {
                     }
                 }
                 let message = if matches!(edit, Edit::MoveObjects { .. }) { crate::object_ui::move_error(&e) } else { e.to_string() };
-                let text = crate::i18n::fmt(tl!("{label} failed: {e}"), &[("label", &crate::i18n::edit_label(&label)), ("e", &message)]);
+                let label = crate::i18n::edit_label(&label);
+                let text = match file_name {
+                    Some(name) => crate::i18n::fmt(tl!("{label} failed for {file}: {e}"), &[("label", &label), ("file", name), ("e", &message)]),
+                    None => crate::i18n::fmt(tl!("{label} failed: {e}"), &[("label", &label), ("e", &message)]),
+                };
                 self.last_edit_refusal = Some(text.clone());
                 self.notify(text);
                 Err(e)
@@ -856,7 +860,7 @@ impl PdfCraftApp {
         if let Some(view) = self.views.get_mut(i) {
             view.session.forms.focus = None;
         }
-        match self.try_apply_edit(ctx, edit) {
+        match self.try_apply_edit(ctx, edit, None) {
             Ok(()) => {
                 // The editor closed: the field's exit runs now, unless its change just ran it.
                 self.run_focus_scripts(ctx, i);
@@ -973,7 +977,7 @@ impl PdfCraftApp {
             (Edit::SetFieldValue { name, .. }, Some(draft)) => *name == draft.name,
             _ => false,
         };
-        if let Err(e) = self.try_apply_edit(ctx, edit) {
+        if let Err(e) = self.try_apply_edit(ctx, edit, None) {
             if !typed {
                 return true;
             }
